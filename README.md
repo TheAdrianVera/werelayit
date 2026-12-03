@@ -37,7 +37,10 @@ Create a `.env.local` (gitignored) with:
 
 ```bash
 GOOGLE_SHEET_ID=
+GOOGLE_MAPS_API_KEY=
 ```
+
+`GOOGLE_MAPS_API_KEY` is a server-side key from a Google Cloud project with billing turned on. Enable **Geocoding API** and **Routes API** on that project, and restrict the key to those two APIs. Do not add an HTTP referrer restriction. The key is used when an admin builds routes. Driver map buttons do not call it.
 
 ## Documentation
 

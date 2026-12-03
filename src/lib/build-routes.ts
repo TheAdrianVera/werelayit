@@ -20,6 +20,8 @@ import {
   MAX_LEG_POINTS,
 } from "@/lib/mapLinks";
 import type { DetailRecipient } from "@/lib/recipients";
+import { assignDriverSlugs } from "@/lib/driver-slug";
+import { savePublishedRoutes } from "@/lib/published-routes";
 import { findExactPlan, findSimilarPlan, savePlan } from "@/lib/route-plans";
 import type {
   DriverRoute,
@@ -135,24 +137,26 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
   const homes = drivers.map((driver) => homePoint(driver, entries, warnings));
 
   if (addresses.length === 0) {
-    return {
+    return publish({
       savedAt: new Date().toISOString(),
       groupLabel,
       reusedClusters: false,
       geocodeRequests: requests,
       drivePairs: 0,
       warnings,
-      routes: homes.map((home) =>
-        driverRoute({
-          driver: home.driver,
-          home: home.point,
-          stopIds: [],
-          routable,
-          entries,
-          hq,
-        }),
+      routes: assignDriverSlugs(
+        homes.map((home) =>
+          driverRoute({
+            driver: home.driver,
+            home: home.point,
+            stopIds: [],
+            routable,
+            entries,
+            hq,
+          }),
+        ),
       ),
-    };
+    });
   }
 
   const exact = findExactPlan(addresses);
@@ -206,24 +210,31 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
     drivers: homes.map((home) => ({ id: home.driver.id, home: home.point })),
   });
 
-  return {
+  return publish({
     savedAt,
     groupLabel,
     reusedClusters,
     geocodeRequests: requests,
     drivePairs,
     warnings,
-    routes: homes.map((home) =>
-      driverRoute({
-        driver: home.driver,
-        home: home.point,
-        stopIds: assigned.get(home.driver.id) ?? [],
-        routable,
-        entries,
-        hq,
-      }),
+    routes: assignDriverSlugs(
+      homes.map((home) =>
+        driverRoute({
+          driver: home.driver,
+          home: home.point,
+          stopIds: assigned.get(home.driver.id) ?? [],
+          routable,
+          entries,
+          hq,
+        }),
+      ),
     ),
-  };
+  });
+}
+
+function publish(routes: WeeklyRoutes): WeeklyRoutes {
+  savePublishedRoutes(routes);
+  return routes;
 }
 
 function driverRoute(input: {
@@ -233,7 +244,7 @@ function driverRoute(input: {
   routable: Map<string, Bucket>;
   entries: Map<string, GeocodeEntry>;
   hq: LatLng;
-}): DriverRoute {
+}): Omit<DriverRoute, "slug"> {
   const end = input.home ?? input.hq;
   const tokens: { token: string; position: number | null }[] = [
     { token: pointToken(input.hq), position: null },

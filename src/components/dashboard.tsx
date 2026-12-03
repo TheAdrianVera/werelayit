@@ -9,7 +9,7 @@ import {
   appleMapsDirectionsUrl,
   googleMapsDirectionsUrl,
 } from "@/lib/mapLinks";
-import type { DetailRecipient } from "@/lib/recipients";
+import { SUMMARY_FIELD_LABELS, type DetailRecipient } from "@/lib/recipients";
 import { isWeeklyRoutes, type WeeklyRoutes } from "@/lib/route-types";
 import { withSelectionKeys } from "@/lib/selection";
 
@@ -746,8 +746,7 @@ function PersonInfoModal({
 }
 
 function DriverStop({ recipient }: { recipient: DetailRecipient }) {
-  const skipped = new Set(["Phone", "Address", "Saturday Bag Count"]);
-  const notes = recipient.fields.filter((field) => !skipped.has(field.label));
+  const notes = recipient.fields.filter((field) => !SUMMARY_FIELD_LABELS.has(field.label));
 
   return (
     <div className="space-y-4">

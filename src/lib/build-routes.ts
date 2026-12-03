@@ -19,7 +19,7 @@ import {
   googleMapsLegUrl,
   MAX_LEG_POINTS,
 } from "@/lib/mapLinks";
-import type { DetailRecipient } from "@/lib/recipients";
+import { SUMMARY_FIELD_LABELS, type DetailRecipient } from "@/lib/recipients";
 import { assignDriverSlugs } from "@/lib/driver-slug";
 import { savePublishedRoutes } from "@/lib/published-routes";
 import { findExactPlan, findSimilarPlan, savePlan } from "@/lib/route-plans";
@@ -341,8 +341,12 @@ function placedPoint(entry: GeocodeEntry | undefined): LatLng | null {
 
 function notesFor(person: DetailRecipient): RouteNote[] {
   return person.fields
-    .filter((field) => /note|instruction/i.test(field.label) && field.value.trim())
-    .map((field) => ({ label: field.label, value: field.value.trim() }));
+    .filter((field) => !SUMMARY_FIELD_LABELS.has(field.label) && field.value.trim())
+    .map((field) => ({
+      label: field.label,
+      value: field.value.trim(),
+      href: field.href,
+    }));
 }
 
 function namesOf(people: DetailRecipient[]): string {

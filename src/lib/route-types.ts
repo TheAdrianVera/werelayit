@@ -1,6 +1,7 @@
 export type RouteNote = {
   label: string;
   value: string;
+  href?: string;
 };
 
 export type RoutePerson = {

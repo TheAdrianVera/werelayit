@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { DriverRoute, RouteStop } from "@/lib/route-types";
+import type { DriverRoute, RoutePerson, RouteStop } from "@/lib/route-types";
 
 export function DriverRouteSheet({
   route,
@@ -21,9 +21,9 @@ export function DriverRouteSheet({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-start justify-between gap-3 border-b border-zinc-200 px-4 py-4">
+      <header className="flex shrink-0 items-start justify-between gap-3 bg-zinc-900 px-4 py-4 text-white">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-zinc-500">
+          <p className="text-sm font-medium text-zinc-400">
             {stopCount} {stopCount === 1 ? "stop" : "stops"}
           </p>
           <HeadingTag
@@ -32,7 +32,7 @@ export function DriverRouteSheet({
           >
             {route.driverName}
           </HeadingTag>
-          <p className="mt-1 text-sm leading-6 text-zinc-600">
+          <p className="mt-1 text-sm leading-6 text-zinc-300">
             {stopCount === 0
               ? "No stops assigned"
               : `${route.endLabel}${route.endAddress ? ` · ${route.endAddress}` : ""}`}
@@ -49,10 +49,12 @@ export function DriverRouteSheet({
           </p>
         ) : (
           <ol>
-            {route.stops.map((stop) => (
+            {route.stops.map((stop, index) => (
               <li
                 key={`${route.driverId}-${stop.position}`}
-                className="border-b border-zinc-100 px-4 py-3 last:border-b-0"
+                className={`border-b border-zinc-200 px-4 py-4 last:border-b-0 ${
+                  index % 2 === 0 ? "bg-white" : "bg-zinc-50"
+                }`}
               >
                 <StopRow stop={stop} />
               </li>
@@ -62,7 +64,7 @@ export function DriverRouteSheet({
       </div>
 
       {route.legs.length > 0 ? (
-        <div className="space-y-2 border-t border-zinc-200 p-4">
+        <div className="shrink-0 space-y-2 bg-zinc-900 p-4">
           {route.legs.map((leg) => {
             const single = route.legs.length === 1;
             return (
@@ -72,7 +74,7 @@ export function DriverRouteSheet({
                     href={leg.googleUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-zinc-900 px-3 text-center text-sm font-semibold text-white"
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-white px-3 text-center text-sm font-semibold text-zinc-900"
                   >
                     {single ? "Open in Google Maps" : `${leg.label} in Google Maps`}
                   </a>
@@ -86,7 +88,7 @@ export function DriverRouteSheet({
                     href={leg.appleUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white px-3 text-center text-sm font-semibold text-zinc-900"
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-white/40 bg-transparent px-3 text-center text-sm font-semibold text-white"
                   >
                     {single ? "Open in Apple Maps" : `${leg.label} in Apple Maps`}
                   </a>
@@ -117,7 +119,7 @@ function DriverPath({ slug }: { slug: string }) {
         href={`/${slug}`}
         target="_blank"
         rel="noreferrer"
-        className="truncate text-sm font-medium text-zinc-800 underline underline-offset-2"
+        className="truncate text-sm font-medium text-white underline underline-offset-2"
       >
         /{slug}
       </a>
@@ -130,10 +132,12 @@ function CopyLinkButton({
   url,
   label,
   compact = false,
+  idleLabel = "Copy",
 }: {
   url: string;
   label: string;
   compact?: boolean;
+  idleLabel?: string;
 }) {
   const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | null>(null);
@@ -159,7 +163,7 @@ function CopyLinkButton({
     }
   }
 
-  const text = status === "copied" ? "Copied" : status === "failed" ? "Failed" : "Copy";
+  const text = status === "copied" ? "Copied" : status === "failed" ? "Failed" : idleLabel;
 
   return (
     <button
@@ -177,16 +181,139 @@ function CopyLinkButton({
   );
 }
 
+function detailKey(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function isVisibleDetail(label: string): boolean {
+  const key = detailKey(label);
+  return (
+    key.startsWith("extra items") ||
+    key.startsWith("contactless delivery") ||
+    key.startsWith("contact less delivery")
+  );
+}
+
+function visibleDetailLabel(label: string): string {
+  if (detailKey(label).startsWith("extra items")) return "Supplementals";
+  return label;
+}
+
+function readablePhone(phone: string): string {
+  return phone.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim();
+}
+
+function dialPhone(phone: string): string {
+  const readable = readablePhone(phone);
+  const hasPlus = readable.startsWith("+");
+  const digits = readable.replace(/\D/g, "");
+  if (!digits) return readable;
+  return hasPlus ? `+${digits}` : digits;
+}
+
+function PersonStop({ person, showName }: { person: RoutePerson; showName: boolean }) {
+  const [open, setOpen] = useState(false);
+  const visible = person.notes.filter((note) => isVisibleDetail(note.label));
+  const hidden = person.notes.filter((note) => !isVisibleDetail(note.label));
+  const phone = person.phone ? readablePhone(person.phone) : "";
+
+  return (
+    <div>
+      {showName ? <p className="text-sm font-medium text-zinc-800">{person.name}</p> : null}
+      {person.bagCount ? (
+        <p className="text-sm text-zinc-600">
+          {person.bagCount} {person.bagCount === "1" ? "bag" : "bags"}
+        </p>
+      ) : null}
+      {phone ? (
+        <div className="mt-2 flex gap-2">
+          <a
+            href={`tel:${dialPhone(person.phone)}`}
+            aria-label={`Call ${phone}`}
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-900"
+          >
+            Call {phone}
+          </a>
+          <CopyLinkButton url={phone} label={`Copy ${phone}`} />
+        </div>
+      ) : null}
+      {visible.length > 0 ? (
+        <div className="mt-1 space-y-1">
+          {visible.map((note) => (
+            <p
+              key={`${note.label}-${note.value}`}
+              className="text-sm leading-6 text-zinc-800"
+            >
+              <span className="font-bold text-zinc-900">{visibleDetailLabel(note.label)}: </span>
+              {note.value}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {hidden.length > 0 ? (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            aria-expanded={open}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+          >
+            <InfoIcon />
+            Stop details
+          </button>
+          {open ? <DetailList notes={hidden} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DetailList({ notes }: { notes: RoutePerson["notes"] }) {
+  return (
+    <dl className="mt-2 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+      {notes.map((note) => (
+        <div
+          key={`${note.label}-${note.value}`}
+          className="border-b border-zinc-200 px-3 py-2 last:border-b-0"
+        >
+          <dt className="text-xs font-medium leading-5 text-zinc-500">{note.label}</dt>
+          <dd className="mt-0.5 whitespace-pre-wrap text-sm leading-6 text-zinc-900">
+            {note.href ? (
+              <a href={note.href} className="underline underline-offset-2">
+                {note.value}
+              </a>
+            ) : (
+              note.value
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-5 w-5">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M12 10.5v6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <circle cx="12" cy="7.25" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 function StopRow({ stop }: { stop: RouteStop }) {
   const title = stop.people.map((person) => person.name).join(", ");
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 font-medium">
-          <span className="mr-2 text-zinc-500">{stop.position}.</span>
-          {title}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+        <p className="flex min-w-0 items-baseline gap-2">
+          <span className="w-6 shrink-0 text-lg font-bold tabular-nums text-zinc-900">
+            {stop.position}
+          </span>
+          <span className="min-w-0 text-lg font-semibold leading-6 tracking-tight">{title}</span>
         </p>
-        <p className="flex shrink-0 gap-2 text-sm font-medium">
+        <p className="flex shrink-0 justify-end gap-2 pt-1 text-sm font-medium">
           <a
             href={stop.googleUrl}
             target="_blank"
@@ -204,42 +331,24 @@ function StopRow({ stop }: { stop: RouteStop }) {
             Apple
           </a>
         </p>
-      </div>
-      <p className="mt-1 text-sm leading-6 text-zinc-700">{stop.address}</p>
-      <div className="mt-2 space-y-2">
-        {stop.people.map((person) => (
-          <div key={`${person.name}-${person.phone}-${person.bagCount}`}>
-            {stop.people.length > 1 ? (
-              <p className="text-sm font-medium text-zinc-800">{person.name}</p>
-            ) : null}
-            {person.bagCount || person.phone ? (
-              <p className="text-sm text-zinc-600">
-                {person.bagCount
-                  ? `${person.bagCount} ${person.bagCount === "1" ? "bag" : "bags"}`
-                  : null}
-                {person.bagCount && person.phone ? " · " : null}
-                {person.phone ? (
-                  <a href={`tel:${person.phone}`} className="underline underline-offset-2">
-                    {person.phone}
-                  </a>
-                ) : null}
-              </p>
-            ) : null}
-            {person.notes.map((note) => (
-              <Note key={`${note.label}-${note.value}`} label={note.label} value={note.value} />
-            ))}
+        <p className="self-center pl-8 text-lg leading-7 text-zinc-900">{stop.address}</p>
+        {stop.address ? (
+          <div className="flex items-center justify-end self-center">
+            <CopyLinkButton url={stop.address} label="Copy Address" idleLabel="Copy Address" compact />
           </div>
+        ) : (
+          <span />
+        )}
+      </div>
+      <div className="mt-2 space-y-2 pl-8">
+        {stop.people.map((person) => (
+          <PersonStop
+            key={`${person.name}-${person.phone}-${person.bagCount}`}
+            person={person}
+            showName={stop.people.length > 1}
+          />
         ))}
       </div>
     </div>
-  );
-}
-
-function Note({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="mt-1 text-sm leading-6 text-zinc-600">
-      <span className="font-medium text-zinc-700">{label}. </span>
-      {value}
-    </p>
   );
 }

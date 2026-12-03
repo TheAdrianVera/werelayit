@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { WeeklyRoutes } from "@/lib/route-types";
 
 export type SelectedStop = {
   key: string;
@@ -22,6 +23,11 @@ export function WeekSelection({
   onRemoveStop,
   onClearDrivers,
   onClearStops,
+  canBuild,
+  routingLabel,
+  onBuild,
+  routes,
+  stopsStale,
 }: {
   open: boolean;
   drivers: SelectedDriver[];
@@ -31,6 +37,11 @@ export function WeekSelection({
   onRemoveStop: (key: string) => void;
   onClearDrivers: () => void;
   onClearStops: () => void;
+  canBuild: boolean;
+  routingLabel: string | null;
+  onBuild: () => void;
+  routes: WeeklyRoutes | null;
+  stopsStale: boolean;
 }) {
   const groupCounts = new Map<string, number>();
   for (const stop of stops) {
@@ -56,8 +67,22 @@ export function WeekSelection({
             <Count value={stops.length} singular="stop" plural="stops" />
             <span aria-hidden="true"> · </span>
             <Count value={drivers.length} singular="driver" plural="drivers" />
+            {routes && !stopsStale ? (
+              <span className="font-medium text-emerald-800"> · Routes ready</span>
+            ) : null}
           </span>
         </button>
+        {canBuild || routingLabel ? (
+          <button
+            type="button"
+            onClick={onBuild}
+            disabled={routingLabel !== null}
+            aria-busy={routingLabel !== null}
+            className="inline-flex h-9 shrink-0 items-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700"
+          >
+            {routingLabel ?? "Build routes"}
+          </button>
+        ) : null}
       </div>
 
       {open ? (
@@ -111,6 +136,14 @@ export function WeekSelection({
               </SelectionGroup>
             </div>
           )}
+
+          {canBuild && !routes && routingLabel === null ? (
+            <p className="mt-4 text-sm leading-6 text-zinc-600">
+              Build routes to split these stops across the selected drivers.
+              The first build for a group looks up new addresses. The same
+              stops next week are reused.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </section>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DriverList } from "@/components/driver-list";
+import { RouteResults } from "@/components/route-results";
 import { WeekSelection } from "@/components/week-selection";
 import type { Driver } from "@/lib/driver";
 import {
@@ -9,6 +10,8 @@ import {
   googleMapsDirectionsUrl,
 } from "@/lib/mapLinks";
 import type { DetailRecipient } from "@/lib/recipients";
+import { isWeeklyRoutes, type WeeklyRoutes } from "@/lib/route-types";
+import { withSelectionKeys } from "@/lib/selection";
 
 const MAIN_GROUPS = ["A", "B", "AB", "BA"] as const;
 type GroupFilter = "all" | (typeof MAIN_GROUPS)[number] | "other";
@@ -16,7 +19,6 @@ type GroupFilter = "all" | (typeof MAIN_GROUPS)[number] | "other";
 const STOP_SELECTION_KEY = "werelayit.selectedStops";
 const DRIVER_SELECTION_KEY = "werelayit.selectedDrivers";
 const SELECTION_OPEN_KEY = "werelayit.selectionOpen";
-const FIELD_SEP = "\u001f";
 
 function readStoredSet(key: string): Set<string> {
   try {
@@ -36,21 +38,6 @@ function writeStoredSet(key: string, values: ReadonlySet<string>) {
   } catch {
     // Selection still works for this visit if storage is unavailable.
   }
-}
-
-function withSelectionKeys(people: DetailRecipient[]) {
-  const seen = new Map<string, number>();
-  return people.map((person) => {
-    const base = [person.name, person.address, person.phone, person.group].join(
-      FIELD_SEP,
-    );
-    const occurrence = seen.get(base) ?? 0;
-    seen.set(base, occurrence + 1);
-    return {
-      person,
-      key: occurrence === 0 ? base : `${base}${FIELD_SEP}${occurrence}`,
-    };
-  });
 }
 
 function toggleMember(current: Set<string>, value: string): Set<string> {
@@ -94,6 +81,13 @@ export function Dashboard({
   const [infoIndex, setInfoIndex] = useState<number | null>(null);
   const [pulling, setPulling] = useState(false);
   const [pullError, setPullError] = useState<string | null>(null);
+  const [routes, setRoutes] = useState<WeeklyRoutes | null>(null);
+  const [builtFor, setBuiltFor] = useState<{ stops: string; drivers: string } | null>(
+    null,
+  );
+  const [routing, setRouting] = useState<null | "build" | "reassign">(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
 
   const keyedPeople = useMemo(() => withSelectionKeys(people), [people]);
   const visiblePeople = keyedPeople.filter(({ person }) =>
@@ -113,6 +107,22 @@ export function Dashboard({
   const visibleSelectedCount = visiblePeople.filter((item) =>
     selectedStopKeys.has(item.key),
   ).length;
+  const stopSignature = useMemo(
+    () => [...selectedStopKeys].sort().join("\n"),
+    [selectedStopKeys],
+  );
+  const driverSignature = useMemo(
+    () => selectedDrivers.map((driver) => driver.id).join("\n"),
+    [selectedDrivers],
+  );
+  const stopsStale = Boolean(builtFor && builtFor.stops !== stopSignature);
+  const driversStale = Boolean(
+    routes &&
+      builtFor &&
+      !stopsStale &&
+      builtFor.drivers !== driverSignature &&
+      selectedDriverIds.size > 0,
+  );
 
   const syncDrivers = useCallback((next: Driver[]) => {
     setDriverPool(next);
@@ -274,6 +284,80 @@ export function Dashboard({
     }
   }
 
+  const requestRoutes = useCallback(
+    async (kind: "build" | "reassign") => {
+      const seq = requestSeq.current + 1;
+      requestSeq.current = seq;
+      setRouting(kind);
+      setRouteError(null);
+
+      try {
+        const response = await fetch("/api/routes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            stopKeys: [...selectedStopKeys],
+            driverIds: driverPool
+              .filter((driver) => selectedDriverIds.has(driver.id))
+              .map((driver) => driver.id),
+          }),
+        });
+        let data: unknown;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error("Could not build routes.");
+        }
+        if (seq !== requestSeq.current) return;
+        if (!response.ok) {
+          const message =
+            typeof data === "object" &&
+            data !== null &&
+            "error" in data &&
+            typeof (data as { error: unknown }).error === "string"
+              ? (data as { error: string }).error
+              : "Could not build routes.";
+          throw new Error(message);
+        }
+        if (!isWeeklyRoutes(data)) {
+          throw new Error("Unexpected response while building routes.");
+        }
+        setRoutes(data);
+        setBuiltFor({ stops: stopSignature, drivers: driverSignature });
+        if (kind === "build") {
+          setSelectionOpen(false);
+          try {
+            sessionStorage.setItem(SELECTION_OPEN_KEY, "0");
+          } catch {
+            // The selection still closes for this visit.
+          }
+        }
+      } catch (caught) {
+        if (seq !== requestSeq.current) return;
+        setRouteError(
+          caught instanceof Error ? caught.message : "Could not build routes.",
+        );
+      } finally {
+        if (seq === requestSeq.current) setRouting(null);
+      }
+    },
+    [
+      driverPool,
+      driverSignature,
+      selectedDriverIds,
+      selectedStopKeys,
+      stopSignature,
+    ],
+  );
+
+  useEffect(() => {
+    if (!driversStale) return;
+    const timer = window.setTimeout(() => {
+      void requestRoutes("reassign");
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [driversStale, requestRoutes]);
+
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-zinc-50 text-zinc-900">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-3">
@@ -331,6 +415,30 @@ export function Dashboard({
         onRemoveStop={toggleStop}
         onClearDrivers={() => setSelectedDriverIds(new Set())}
         onClearStops={() => setSelectedStopKeys(new Set())}
+        canBuild={selectedDrivers.length > 0 && selectedStops.length > 0}
+        routingLabel={
+          routing === "build"
+            ? "Building routes…"
+            : routing === "reassign"
+              ? "Updating drivers…"
+              : null
+        }
+        onBuild={() => void requestRoutes("build")}
+        routes={routes}
+        stopsStale={stopsStale}
+      />
+
+      <RouteResults
+        routes={routes}
+        routingLabel={
+          routing === "build"
+            ? "Building routes…"
+            : routing === "reassign"
+              ? "Updating drivers…"
+              : null
+        }
+        stopsStale={stopsStale}
+        routeError={routeError}
       />
 
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)]">

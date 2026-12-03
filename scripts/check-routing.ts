@@ -1,5 +1,10 @@
 import { chunkRoutePoints, MAX_LEG_POINTS } from "../src/lib/mapLinks";
 import { packMatrixBatches } from "../src/lib/matrix-batches";
+import {
+  ElementPacer,
+  isRetryableMatrixFailure,
+  matrixErrorMessage,
+} from "../src/lib/matrix-pace";
 import { assignDrivers, clusterStops, reusableClusters } from "../src/lib/routing";
 
 function assert(condition: boolean, message: string) {
@@ -87,4 +92,37 @@ assert(legs[0]?.[0] === "hq", "first leg starts at HQ");
 assert(legs[1]?.[0] === legs[0]?.[legs[0].length - 1], "next leg continues");
 assert(legs[legs.length - 1]?.at(-1) === "end", "last leg reaches the end");
 
-console.log("routing checks passed");
+const wrappedRejection = [
+  {
+    error: {
+      code: 429,
+      message: "Quota exceeded for quota metric 'Elements' and limit 'Elements per minute'.",
+      status: "RESOURCE_EXHAUSTED",
+    },
+  },
+];
+assert(
+  matrixErrorMessage(wrappedRejection) ===
+    "Quota exceeded for quota metric 'Elements' and limit 'Elements per minute'.",
+  "array-wrapped Google error keeps its message",
+);
+assert(matrixErrorMessage([{ originIndex: 0, destinationIndex: 1 }]) === null, "matrix rows are not errors");
+assert(isRetryableMatrixFailure(429, null), "rate limit is retried");
+assert(!isRetryableMatrixFailure(400, "Request contains an invalid argument."), "bad requests are not retried");
+
+let clock = 0;
+const sleeps: number[] = [];
+const pacer = new ElementPacer(100, 1_000, () => clock, async (ms) => {
+  sleeps.push(ms);
+  clock += ms;
+});
+void pacer.reserve(60).then(() => pacer.reserve(60)).then(() => {
+  assert(sleeps.length === 1 && (sleeps[0] ?? 0) >= 1_000, "second batch waits for the minute window");
+  return pacer.reserve(40);
+}).then(() => {
+  assert(sleeps.length === 1, "a batch that fits does not wait");
+  console.log("routing checks passed");
+}).catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

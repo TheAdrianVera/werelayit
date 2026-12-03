@@ -11,10 +11,17 @@ import {
 import { mutateJson, readJsonFile } from "@/lib/json-file";
 import { mapsApiKey } from "@/lib/maps-key";
 import { packMatrixBatches } from "@/lib/matrix-batches";
+import {
+  ElementPacer,
+  isRetryableMatrixFailure,
+  matrixErrorMessage,
+} from "@/lib/matrix-pace";
 import { mapPool } from "@/lib/pool";
 
 const filePath = path.join(process.cwd(), "data", "drive-times.json");
 const MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
+const MATRIX_ATTEMPTS = 4;
+const pacer = new ElementPacer();
 
 type DriveEntry = {
   durationSeconds: number;
@@ -115,39 +122,56 @@ async function requestMatrix(
   origins: LatLng[],
   destinations: LatLng[],
 ): Promise<MatrixElement[]> {
-  let response: Response;
-  try {
-    response = await fetch(MATRIX_URL, {
-      method: "POST",
-      cache: "no-store",
-      signal: AbortSignal.timeout(30_000),
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": mapsApiKey(),
-        "X-Goog-FieldMask":
-          "originIndex,destinationIndex,duration,distanceMeters,condition",
-      },
-      body: JSON.stringify({
-        origins: origins.map(waypoint),
-        destinations: destinations.map(waypoint),
-        travelMode: "DRIVE",
-        // Traffic-aware routing is a higher price. Drivers still see live traffic in the maps app.
-        routingPreference: "TRAFFIC_UNAWARE",
-      }),
-    });
-  } catch {
-    throw new Error("Google Routes did not respond. Try the build again.");
+  const elements = origins.length * destinations.length;
+  let lastMessage: string | null = null;
+
+  for (let attempt = 1; attempt <= MATRIX_ATTEMPTS; attempt += 1) {
+    await pacer.reserve(elements);
+    let response: Response;
+    try {
+      response = await fetch(MATRIX_URL, {
+        method: "POST",
+        cache: "no-store",
+        signal: AbortSignal.timeout(60_000),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": mapsApiKey(),
+          "X-Goog-FieldMask":
+            "originIndex,destinationIndex,duration,distanceMeters,condition",
+        },
+        body: JSON.stringify({
+          origins: origins.map(waypoint),
+          destinations: destinations.map(waypoint),
+          travelMode: "DRIVE",
+          // Traffic-aware routing is a higher price. Drivers still see live traffic in the maps app.
+          routingPreference: "TRAFFIC_UNAWARE",
+        }),
+      });
+    } catch {
+      if (attempt === MATRIX_ATTEMPTS) {
+        throw new Error("Google Routes did not respond. Try the build again.");
+      }
+      continue;
+    }
+
+    const parsed = parseMatrixBody(await response.text());
+    const message = matrixErrorMessage(parsed);
+    if (!response.ok || message) {
+      lastMessage = message;
+      if (isRetryableMatrixFailure(response.status, message) && attempt < MATRIX_ATTEMPTS) {
+        continue;
+      }
+      throw new Error(
+        message ?? `Google Routes rejected the drive-time request (HTTP ${response.status}).`,
+      );
+    }
+    if (!Array.isArray(parsed)) {
+      throw new Error("Google Routes returned an unreadable drive-time response.");
+    }
+    return parsed;
   }
 
-  const text = await response.text();
-  const parsed = parseMatrixBody(text);
-  if (!response.ok) {
-    throw new Error(errorMessage(parsed) ?? "Google Routes rejected the drive-time request.");
-  }
-  if (!Array.isArray(parsed)) {
-    throw new Error(errorMessage(parsed) ?? "Google Routes returned an unreadable drive-time response.");
-  }
-  return parsed;
+  throw new Error(lastMessage ?? "Google Routes rejected the drive-time request.");
 }
 
 function waypoint(point: LatLng) {
@@ -221,12 +245,6 @@ function parseMatrixBody(text: string): MatrixElement[] | { error?: { message?: 
     elements.push(JSON.parse(item) as MatrixElement);
   }
   return elements;
-}
-
-function errorMessage(value: MatrixElement[] | { error?: { message?: string } }): string | null {
-  if (Array.isArray(value)) return null;
-  const message = value.error?.message?.trim();
-  return message || null;
 }
 
 function readDriveCache(): Map<string, DriveEntry> {

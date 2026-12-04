@@ -1,26 +1,23 @@
 import "server-only";
 
-import path from "node:path";
-import { readJsonFile, writeJsonFile } from "@/lib/json-file";
+import { readDocument, writeDocument } from "@/lib/documents";
 import { isWeeklyRoutes, type DriverRoute, type WeeklyRoutes } from "@/lib/route-types";
 
-const filePath = path.join(process.cwd(), "data", "published-routes.json");
-
-export function savePublishedRoutes(routes: WeeklyRoutes) {
-  writeJsonFile(filePath, routes);
+export async function savePublishedRoutes(routes: WeeklyRoutes) {
+  await writeDocument("published-routes", routes);
 }
 
-export function readPublishedRoutes(): WeeklyRoutes | null {
-  const parsed = readJsonFile(filePath);
+export async function readPublishedRoutes(): Promise<WeeklyRoutes | null> {
+  const parsed = await readDocument("published-routes");
   if (parsed === null) return null;
   if (!isWeeklyRoutes(parsed) || !parsed.routes.every(isDriverRoute)) {
-    throw new Error("Published routes file is unreadable. Check data/published-routes.json.");
+    throw new Error("Published routes are unreadable.");
   }
   return parsed;
 }
 
-export function readPublishedRoute(slug: string): DriverRoute | null {
-  const published = readPublishedRoutes();
+export async function readPublishedRoute(slug: string): Promise<DriverRoute | null> {
+  const published = await readPublishedRoutes();
   if (!published) return null;
   const key = slug.trim().toLowerCase();
   return published.routes.find((route) => route.slug.toLowerCase() === key) ?? null;

@@ -137,7 +137,7 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
   const homes = drivers.map((driver) => homePoint(driver, entries, warnings));
 
   if (addresses.length === 0) {
-    return publish({
+    return await publish({
       savedAt: new Date().toISOString(),
       groupLabel,
       reusedClusters: false,
@@ -159,7 +159,7 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
     });
   }
 
-  const exact = findExactPlan(addresses);
+  const exact = await findExactPlan(addresses);
   const reused = reusableClusters(exact?.clusters ?? null, addresses, drivers.length);
   let clusters: string[][];
   let drivePairs = 0;
@@ -177,8 +177,8 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
       if (point) points.set(address, point);
     }
     drivePairs = await ensureDriveTimes([...points.values()]);
-    const secondsCache = loadDriveSeconds();
-    const previous = exact?.clusters ?? findSimilarPlan(addresses)?.clusters ?? null;
+    const secondsCache = await loadDriveSeconds();
+    const previous = exact?.clusters ?? (await findSimilarPlan(addresses))?.clusters ?? null;
     clusters = clusterStops({
       stopIds: addresses,
       driverCount: drivers.length,
@@ -191,12 +191,14 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
         return driveSeconds(secondsCache, fromPoint, toPoint);
       },
     });
-    savedAt = savePlan({
-      addresses,
-      groupLabel,
-      driverCount: drivers.length,
-      clusters,
-    }).updatedAt;
+    savedAt = (
+      await savePlan({
+        addresses,
+        groupLabel,
+        driverCount: drivers.length,
+        clusters,
+      })
+    ).updatedAt;
   }
 
   const points = new Map<string, LatLng>();
@@ -210,7 +212,7 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
     drivers: homes.map((home) => ({ id: home.driver.id, home: home.point })),
   });
 
-  return publish({
+  return await publish({
     savedAt,
     groupLabel,
     reusedClusters,
@@ -232,8 +234,8 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
   });
 }
 
-function publish(routes: WeeklyRoutes): WeeklyRoutes {
-  savePublishedRoutes(routes);
+async function publish(routes: WeeklyRoutes): Promise<WeeklyRoutes> {
+  await savePublishedRoutes(routes);
   return routes;
 }
 

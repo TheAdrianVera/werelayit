@@ -1,11 +1,9 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import path from "node:path";
+import { readDocument, writeDocument } from "@/lib/documents";
 import { HQ_ADDRESS } from "@/lib/geo";
-import { readJsonFile, writeJsonFile } from "@/lib/json-file";
 
-const filePath = path.join(process.cwd(), "data", "route-plans.json");
 const MAX_PLANS = 30;
 
 export type StoredPlan = {
@@ -23,17 +21,18 @@ export function planId(addresses: string[]): string {
     .digest("hex");
 }
 
-export function findExactPlan(addresses: string[]): StoredPlan | null {
+export async function findExactPlan(addresses: string[]): Promise<StoredPlan | null> {
   const id = planId(addresses);
-  return readPlans().find((plan) => plan.id === id) ?? null;
+  const plans = await readPlans();
+  return plans.find((plan) => plan.id === id) ?? null;
 }
 
-export function findSimilarPlan(addresses: string[]): StoredPlan | null {
+export async function findSimilarPlan(addresses: string[]): Promise<StoredPlan | null> {
   const current = new Set(addresses);
   if (current.size === 0) return null;
   let best: StoredPlan | null = null;
   let bestShared = 0;
-  for (const plan of readPlans()) {
+  for (const plan of await readPlans()) {
     let shared = 0;
     for (const address of plan.addresses) {
       if (current.has(address)) shared += 1;
@@ -50,12 +49,12 @@ export function findSimilarPlan(addresses: string[]): StoredPlan | null {
   return best;
 }
 
-export function savePlan(input: {
+export async function savePlan(input: {
   addresses: string[];
   groupLabel: string | null;
   driverCount: number;
   clusters: string[][];
-}): StoredPlan {
+}): Promise<StoredPlan> {
   const addresses = [...input.addresses].sort();
   const plan: StoredPlan = {
     id: planId(addresses),
@@ -65,22 +64,22 @@ export function savePlan(input: {
     clusters: input.clusters.map((cluster) => [...cluster]),
     updatedAt: new Date().toISOString(),
   };
-  const plans = readPlans().filter((item) => item.id !== plan.id);
+  const plans = (await readPlans()).filter((item) => item.id !== plan.id);
   plans.push(plan);
   plans.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-  writeJsonFile(filePath, { plans: plans.slice(0, MAX_PLANS) });
+  await writeDocument("route-plans", { plans: plans.slice(0, MAX_PLANS) });
   return plan;
 }
 
-function readPlans(): StoredPlan[] {
-  const parsed = readJsonFile(filePath);
+async function readPlans(): Promise<StoredPlan[]> {
+  const parsed = await readDocument("route-plans");
   if (parsed === null) return [];
   if (typeof parsed !== "object" || parsed === null || !("plans" in parsed)) {
-    throw new Error("Route plan file is unreadable. Check data/route-plans.json.");
+    throw new Error("Route plans are unreadable.");
   }
   const plans = (parsed as { plans?: unknown }).plans;
   if (!Array.isArray(plans)) {
-    throw new Error("Route plan file is unreadable. Check data/route-plans.json.");
+    throw new Error("Route plans are unreadable.");
   }
   return plans.flatMap((plan) => {
     const stored = toPlan(plan);

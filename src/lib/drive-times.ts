@@ -1,6 +1,5 @@
 import "server-only";
 
-import path from "node:path";
 import {
   coordKey,
   drivePairKey,
@@ -8,7 +7,7 @@ import {
   straightLineSeconds,
   type LatLng,
 } from "@/lib/geo";
-import { mutateJson, readJsonFile } from "@/lib/json-file";
+import { mutateDocument, readDocument } from "@/lib/documents";
 import { mapsApiKey } from "@/lib/maps-key";
 import { packMatrixBatches } from "@/lib/matrix-batches";
 import {
@@ -18,7 +17,6 @@ import {
 } from "@/lib/matrix-pace";
 import { mapPool } from "@/lib/pool";
 
-const filePath = path.join(process.cwd(), "data", "drive-times.json");
 const MATRIX_URL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
 const MATRIX_ATTEMPTS = 4;
 const pacer = new ElementPacer();
@@ -43,7 +41,7 @@ export async function ensureDriveTimes(points: LatLng[]): Promise<number> {
   const ids = [...uniquePoints.keys()];
   if (ids.length < 2) return 0;
 
-  const cache = readDriveCache();
+  const cache = await readDriveCache();
   const batches = packMatrixBatches(ids, (origin, destination) =>
     cache.has(`${origin}|${destination}`),
   );
@@ -87,19 +85,19 @@ export async function ensureDriveTimes(points: LatLng[]): Promise<number> {
       }
     }
 
-    await mutateJson(filePath, {}, (current) => {
+    await mutateDocument("drive-times", {}, (current) => {
       const record = asRecord(current);
       Object.assign(record, writes);
       return record;
-    });
+    }, true);
   });
 
   return fetched;
 }
 
-export function loadDriveSeconds(): Map<string, number> {
+export async function loadDriveSeconds(): Promise<Map<string, number>> {
   const seconds = new Map<string, number>();
-  for (const [key, entry] of readDriveCache()) {
+  for (const [key, entry] of await readDriveCache()) {
     seconds.set(key, entry.durationSeconds);
   }
   return seconds;
@@ -247,11 +245,11 @@ function parseMatrixBody(text: string): MatrixElement[] | { error?: { message?: 
   return elements;
 }
 
-function readDriveCache(): Map<string, DriveEntry> {
-  const parsed = readJsonFile(filePath);
+async function readDriveCache(): Promise<Map<string, DriveEntry>> {
+  const parsed = await readDocument("drive-times");
   if (parsed === null) return new Map();
   if (typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Drive-time cache is unreadable. Check data/drive-times.json.");
+    throw new Error("Drive-time cache is unreadable.");
   }
   const cache = new Map<string, DriveEntry>();
   for (const [key, value] of Object.entries(parsed)) {

@@ -11,8 +11,8 @@ if (!connectionString) {
 }
 
 const sql = neon(connectionString);
-const statement = readFileSync("sql/drivers.sql", "utf8");
-await sql.query(statement);
+await sql.query(readFileSync("sql/drivers.sql", "utf8"));
+await sql.query(readFileSync("sql/app-documents.sql", "utf8"));
 
 const rosterPath = existsSync("data/drivers.json")
   ? "data/drivers.json"

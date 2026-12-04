@@ -246,8 +246,9 @@ function driverRoute(input: {
   hq: LatLng;
 }): Omit<DriverRoute, "slug"> {
   const end = input.home ?? input.hq;
-  const tokens: { token: string; position: number | null }[] = [
-    { token: pointToken(input.hq), position: null },
+  const endAddressText = input.home ? input.driver.homeAddress : HQ_ADDRESS;
+  const tokens: { token: string; address: string; position: number | null }[] = [
+    { token: pointToken(input.hq), address: HQ_ADDRESS, position: null },
   ];
   const stops: RouteStop[] = [];
 
@@ -256,7 +257,11 @@ function driverRoute(input: {
     const point = pointOf(input.entries.get(address));
     if (!bucket || !point) continue;
     const position = stops.length + 1;
-    tokens.push({ token: pointToken(point), position });
+    tokens.push({
+      token: pointToken(point),
+      address: bucket.people[0]?.address || address,
+      position,
+    });
     stops.push({
       position,
       address: bucket.people[0]?.address || address,
@@ -267,11 +272,13 @@ function driverRoute(input: {
         notes: notesFor(person),
       })),
       googleUrl: googleMapsDirectionsUrl(pointToken(point)),
-      appleUrl: appleMapsDirectionsUrl(pointToken(point)),
+      appleUrl: appleMapsDirectionsUrl(bucket.people[0]?.address || address),
     });
   }
 
-  if (stops.length > 0) tokens.push({ token: pointToken(end), position: null });
+  if (stops.length > 0) {
+    tokens.push({ token: pointToken(end), address: endAddressText, position: null });
+  }
 
   return {
     driverId: input.driver.id,
@@ -283,7 +290,9 @@ function driverRoute(input: {
   };
 }
 
-function legsFor(tokens: { token: string; position: number | null }[]): RouteLeg[] {
+function legsFor(
+  tokens: { token: string; address: string; position: number | null }[],
+): RouteLeg[] {
   const legs: RouteLeg[] = [];
   let index = 0;
   while (index < tokens.length - 1) {
@@ -291,10 +300,11 @@ function legsFor(tokens: { token: string; position: number | null }[]): RouteLeg
     const slice = tokens.slice(index, end);
     if (slice.length >= 2) {
       const points = slice.map((point) => point.token);
+      const addresses = slice.map((point) => point.address);
       legs.push({
         label: legLabel(slice),
         googleUrl: googleMapsLegUrl(points),
-        appleUrl: appleMapsLegUrl(points),
+        appleUrl: appleMapsLegUrl(addresses),
       });
     }
     if (end >= tokens.length) break;

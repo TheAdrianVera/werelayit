@@ -64,7 +64,9 @@ export function RouteResults({
                 {routingLabel ? (
                   <span className="text-zinc-700"> · {routingLabel}</span>
                 ) : stopsStale ? (
-                  <span className="font-medium text-amber-800"> · Stops changed</span>
+                  <span className="font-medium text-amber-800">
+                    {" · Next build replaces these"}
+                  </span>
                 ) : null}
               </>
             ) : (
@@ -93,9 +95,14 @@ export function RouteResults({
             <>
               {stopsStale ? (
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-950">
-                  The stop list changed. Build routes again to update this split.
+                  Building routes replaces the routes above.
                 </p>
-              ) : null}
+              ) : routingLabel === "Building routes…" ? null : (
+                <p className="text-sm leading-6 text-zinc-600">
+                  These routes stay up until you build again. The next build
+                  replaces them.
+                </p>
+              )}
 
               {routes.routes.length === 0 ? (
                 <p className="text-sm text-zinc-600">No routes to assign.</p>

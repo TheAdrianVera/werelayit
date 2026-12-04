@@ -74,6 +74,9 @@ function readDrivers(): StoredDriver[] {
 }
 
 function writeDrivers(drivers: StoredDriver[]) {
+  if (process.env.VERCEL) {
+    throw new Error("The database connection is missing, so this driver cannot be saved.");
+  }
   mkdirSync(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${process.pid}.tmp`;
   writeFileSync(tempPath, `${JSON.stringify(drivers, null, 2)}\n`, "utf8");

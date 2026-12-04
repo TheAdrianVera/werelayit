@@ -22,6 +22,9 @@ export function readJsonFile(filePath: string): unknown {
 }
 
 export function writeJsonFile(filePath: string, value: unknown) {
+  if (process.env.VERCEL) {
+    throw new Error("The database connection is missing, so this cannot be saved.");
+  }
   mkdirSync(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${process.pid}.tmp`;
   writeFileSync(tempPath, `${JSON.stringify(value, null, 2)}\n`, "utf8");

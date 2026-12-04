@@ -10,7 +10,7 @@ export async function GET() {
   if (denied) return denied;
 
   try {
-    return NextResponse.json({ drivers: listDrivers() });
+    return NextResponse.json({ drivers: await listDrivers() });
   } catch (caught) {
     const message =
       caught instanceof Error ? caught.message : "Could not read drivers.";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const driver = createDriver(parsed.input);
+    const driver = await createDriver(parsed.input);
     return NextResponse.json({ driver }, { status: 201 });
   } catch (caught) {
     const message =

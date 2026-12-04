@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const driver = updateDriver(id, parsed.input);
+    const driver = await updateDriver(id, parsed.input);
     if (!driver) {
       return NextResponse.json({ error: "Driver not found." }, { status: 404 });
     }
@@ -50,7 +50,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
   const { id } = await context.params;
 
   try {
-    const removed = deleteDriver(id);
+    const removed = await deleteDriver(id);
     if (!removed) {
       return NextResponse.json({ error: "Driver not found." }, { status: 404 });
     }

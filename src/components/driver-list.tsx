@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  removeDriverRecord,
+  saveDriverRecord,
+} from "@/app/driver-actions";
 import type { Driver } from "@/lib/driver";
 
 type Draft = {
@@ -91,24 +95,12 @@ export function DriverList({
     };
 
     try {
-      const response = await fetch(
-        draft.id ? `/api/drivers/${draft.id}` : "/api/drivers",
-        {
-          method: draft.id ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
+      const result = await saveDriverRecord(
+        payload,
+        draft.id ?? undefined,
       );
-      const data: unknown = await response.json();
-
-      if (!response.ok) {
-        throw new Error(errorMessage(data, "Could not save the driver."));
-      }
-
-      const driver = readDriver(data);
-      if (!driver) {
-        throw new Error("Unexpected response while saving the driver.");
-      }
+      if (!result.ok) throw new Error(result.error);
+      const driver = result.driver;
 
       setDrivers((current) =>
         sortDrivers(
@@ -134,12 +126,8 @@ export function DriverList({
     setError(null);
 
     try {
-      const response = await fetch(`/api/drivers/${id}`, { method: "DELETE" });
-      const data: unknown = await response.json();
-
-      if (!response.ok) {
-        throw new Error(errorMessage(data, "Could not remove the driver."));
-      }
+      const result = await removeDriverRecord(id);
+      if (!result.ok) throw new Error(result.error);
 
       setDrivers((current) => current.filter((driver) => driver.id !== id));
       setConfirmDeleteId(null);
@@ -303,7 +291,7 @@ export function DriverList({
         {drivers.length === 0 ? (
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-600">
             No drivers yet. Add a name, phone, email, and home address. The
-            list is saved on this computer and stays here between visits.
+            list is saved and stays here after a refresh.
           </p>
         ) : (
           <ul className="overflow-hidden rounded-xl border border-zinc-200">
@@ -438,39 +426,3 @@ function sortDrivers(drivers: Driver[]): Driver[] {
   );
 }
 
-function errorMessage(data: unknown, fallback: string): string {
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "error" in data &&
-    typeof (data as { error: unknown }).error === "string"
-  ) {
-    return (data as { error: string }).error;
-  }
-  return fallback;
-}
-
-function readDriver(data: unknown): Driver | null {
-  if (typeof data !== "object" || data === null || !("driver" in data)) {
-    return null;
-  }
-  const driver = (data as { driver: unknown }).driver;
-  if (typeof driver !== "object" || driver === null) return null;
-  const row = driver as Record<string, unknown>;
-  if (
-    typeof row.id !== "string" ||
-    typeof row.name !== "string" ||
-    typeof row.phone !== "string" ||
-    typeof row.email !== "string" ||
-    typeof row.homeAddress !== "string"
-  ) {
-    return null;
-  }
-  return {
-    id: row.id,
-    name: row.name,
-    phone: row.phone,
-    email: row.email,
-    homeAddress: row.homeAddress,
-  };
-}

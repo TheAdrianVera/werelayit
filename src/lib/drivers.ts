@@ -3,6 +3,7 @@ import "server-only";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Driver, DriverInput } from "@/lib/driver";
+import seedDrivers from "@/lib/drivers.seed.json";
 
 type StoredDriver = Driver & {
   createdAt: string;
@@ -41,16 +42,7 @@ function toStoredDriver(value: unknown): StoredDriver | null {
   };
 }
 
-function readDrivers(): StoredDriver[] {
-  let raw: string;
-  try {
-    raw = readFileSync(filePath, "utf8");
-  } catch (error) {
-    if (isNodeError(error) && error.code === "ENOENT") return [];
-    throw error;
-  }
-
-  const parsed: unknown = JSON.parse(raw);
+function driversFromUnknown(parsed: unknown): StoredDriver[] {
   if (!Array.isArray(parsed)) {
     throw new Error(
       "Driver file is unreadable. Check data/drivers.json and try again.",
@@ -64,6 +56,21 @@ function readDrivers(): StoredDriver[] {
     );
   }
   return drivers as StoredDriver[];
+}
+
+function readDrivers(): StoredDriver[] {
+  let raw: string;
+  try {
+    raw = readFileSync(filePath, "utf8");
+  } catch (error) {
+    // Production has no data/drivers.json. The committed seed is the roster.
+    if (isNodeError(error) && error.code === "ENOENT") {
+      return driversFromUnknown(seedDrivers);
+    }
+    throw error;
+  }
+
+  return driversFromUnknown(JSON.parse(raw) as unknown);
 }
 
 function writeDrivers(drivers: StoredDriver[]) {

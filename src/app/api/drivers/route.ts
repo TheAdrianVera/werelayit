@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
+import { guardApi } from "@/lib/api-guard";
 import { parseDriverInput } from "@/lib/driver-input";
 import { createDriver, listDrivers } from "@/lib/drivers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const denied = await guardApi("drivers-read", 60);
+  if (denied) return denied;
+
   try {
     return NextResponse.json({ drivers: listDrivers() });
   } catch (caught) {
@@ -15,6 +19,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await guardApi("drivers-write", 30);
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await request.json();

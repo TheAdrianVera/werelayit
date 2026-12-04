@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardApi } from "@/lib/api-guard";
 import { parseDriverInput } from "@/lib/driver-input";
 import { deleteDriver, updateDriver } from "@/lib/drivers";
 
@@ -9,6 +10,9 @@ type RouteContext = {
 };
 
 export async function PATCH(request: Request, context: RouteContext) {
+  const denied = await guardApi("drivers-write", 30);
+  if (denied) return denied;
+
   const { id } = await context.params;
 
   let body: unknown;
@@ -40,6 +44,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
+  const denied = await guardApi("drivers-write", 30);
+  if (denied) return denied;
+
   const { id } = await context.params;
 
   try {

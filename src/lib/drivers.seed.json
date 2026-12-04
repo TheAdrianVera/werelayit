@@ -1,0 +1,101 @@
+[
+  {
+    "id": "ac54759e-0b70-4325-8702-fbaed51f6136",
+    "name": "Jadid",
+    "phone": "7739315095",
+    "email": "jadidh6@gmail.com",
+    "homeAddress": "4310 W. Schubert Chicago, IL 60639",
+    "createdAt": "2026-11-16T22:40:41.094Z",
+    "updatedAt": "2026-11-16T22:42:00.129Z"
+  },
+  {
+    "id": "65d92873-df03-45cf-a70a-815e1a940b3d",
+    "name": "Gracie",
+    "phone": "4403826169",
+    "email": "grace@graceharms.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.699Z",
+    "updatedAt": "2026-11-16T22:42:48.699Z"
+  },
+  {
+    "id": "ddc6dbe2-bcee-45b2-971c-43172891acce",
+    "name": "Hannah",
+    "phone": "8158146988",
+    "email": "han.b.s.98@proton.me",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.709Z",
+    "updatedAt": "2026-11-16T22:42:48.709Z"
+  },
+  {
+    "id": "c0f281ce-02a5-4af1-a893-6fef6a3f8eb5",
+    "name": "Shane",
+    "phone": "7654045894",
+    "email": "brunson.ws@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.715Z",
+    "updatedAt": "2026-11-16T22:42:48.715Z"
+  },
+  {
+    "id": "ef10416d-2a39-4a9f-a30b-552166c904a7",
+    "name": "Ethan",
+    "phone": "3173312329",
+    "email": "ethanext17@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.722Z",
+    "updatedAt": "2026-11-16T22:42:48.722Z"
+  },
+  {
+    "id": "fe5503bc-ee0b-43c3-84cf-8191c5e7ab5e",
+    "name": "Nicoletta",
+    "phone": "8155019034",
+    "email": "nicolettaknoble@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.728Z",
+    "updatedAt": "2026-11-16T22:42:48.728Z"
+  },
+  {
+    "id": "82b5bb02-d24f-4193-8db3-3ea470cf5ee2",
+    "name": "Hope",
+    "phone": "9894889593",
+    "email": "odellhope11@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.735Z",
+    "updatedAt": "2026-11-16T22:42:48.735Z"
+  },
+  {
+    "id": "8d9a41a6-5eb3-4a1a-a272-3b9ee93b3848",
+    "name": "Dusty",
+    "phone": "2064886825",
+    "email": "b.dusty.w@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.739Z",
+    "updatedAt": "2026-11-16T22:42:48.739Z"
+  },
+  {
+    "id": "3880fb5e-b8f8-45a8-a991-4ae6d98e39c8",
+    "name": "Mo",
+    "phone": "5043215997",
+    "email": "miranda.olander@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.746Z",
+    "updatedAt": "2026-11-16T22:42:48.746Z"
+  },
+  {
+    "id": "ee04416b-124d-44be-abb4-c00aa8d28537",
+    "name": "Danya",
+    "phone": "8477560921",
+    "email": "dmoodabagil@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.751Z",
+    "updatedAt": "2026-11-16T22:42:48.751Z"
+  },
+  {
+    "id": "dde11a98-bcb2-4a56-83fe-1b4068a30534",
+    "name": "Vaalerie",
+    "phone": "6303839315",
+    "email": "vnlsn16@gmail.com",
+    "homeAddress": "",
+    "createdAt": "2026-11-16T22:42:48.756Z",
+    "updatedAt": "2026-11-16T22:42:48.756Z"
+  }
+]

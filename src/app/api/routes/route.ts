@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardApi } from "@/lib/api-guard";
 import { buildWeeklyRoutes, RouteBuildError } from "@/lib/build-routes";
 
 export const dynamic = "force-dynamic";
@@ -6,6 +7,14 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  const denied = await guardApi(
+    "routes",
+    8,
+    10 * 60_000,
+    "Too many route builds. Wait a few minutes before trying again.",
+  );
+  if (denied) return denied;
+
   let body: unknown;
   try {
     body = await request.json();

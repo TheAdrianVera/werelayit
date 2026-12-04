@@ -37,7 +37,7 @@ export default async function Home() {
   }
 
   try {
-    drivers = listDrivers();
+    drivers = await listDrivers();
   } catch (caught) {
     driverError =
       caught instanceof Error ? caught.message : "Could not read drivers.";

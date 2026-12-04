@@ -76,7 +76,7 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
     );
   }
 
-  const roster = listDrivers();
+  const roster = await listDrivers();
   const drivers = input.driverIds.flatMap((id) => {
     const driver = roster.find((item) => item.id === id);
     return driver ? [driver] : [];

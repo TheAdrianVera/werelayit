@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DriverRouteSheet } from "@/components/driver-route-sheet";
 import { HQ_ADDRESS } from "@/lib/geo";
+import { routeCsvFilename, routesToCsv } from "@/lib/route-csv";
 import type { DriverRoute, WeeklyRoutes } from "@/lib/route-types";
 
 export function RouteResults({
@@ -74,6 +75,15 @@ export function RouteResults({
             )}
           </span>
         </button>
+        {routes && stopCount > 0 ? (
+          <button
+            type="button"
+            onClick={() => downloadRouteCsv(routes)}
+            className="inline-flex h-9 shrink-0 items-center rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-900 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+          >
+            Export CSV
+          </button>
+        ) : null}
       </div>
 
       {open ? (
@@ -134,6 +144,17 @@ export function RouteResults({
       {openRoute ? <RouteWindow route={openRoute} onClose={closeRoute} /> : null}
     </section>
   );
+}
+
+function downloadRouteCsv(routes: WeeklyRoutes) {
+  const csv = `\uFEFF${routesToCsv(routes)}`;
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = routeCsvFilename(routes.savedAt);
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function summary(routes: WeeklyRoutes): string {

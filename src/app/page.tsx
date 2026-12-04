@@ -1,7 +1,10 @@
+import { cookies } from "next/headers";
 import { Dashboard } from "@/components/dashboard";
+import { PasswordGate } from "@/components/password-gate";
 import { getDetailRecipients, type DetailRecipient } from "@/lib/detail";
 import type { Driver } from "@/lib/driver";
 import { listDrivers } from "@/lib/drivers";
+import { SITE_AUTH_COOKIE, isSiteAuthed } from "@/lib/site-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +15,15 @@ function sheetUrlFromEnv(): string | null {
 }
 
 export default async function Home() {
+  const cookieStore = await cookies();
+  if (!isSiteAuthed(cookieStore.get(SITE_AUTH_COOKIE)?.value)) {
+    return (
+      <main className="min-h-screen bg-zinc-50 px-4 py-6 text-zinc-900">
+        <PasswordGate />
+      </main>
+    );
+  }
+
   let recipients: DetailRecipient[] = [];
   let drivers: Driver[] = [];
   let error: string | null = null;

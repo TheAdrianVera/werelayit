@@ -14,7 +14,7 @@ import { isWeeklyRoutes, type WeeklyRoutes } from "@/lib/route-types";
 import { withSelectionKeys } from "@/lib/selection";
 
 const MAIN_GROUPS = ["A", "B", "AB", "BA"] as const;
-type GroupFilter = "all" | (typeof MAIN_GROUPS)[number] | "other";
+type GroupFilter = (typeof MAIN_GROUPS)[number] | "other";
 
 const STOP_SELECTION_KEY = "werelayit.selectedStops";
 const DRIVER_SELECTION_KEY = "werelayit.selectedDrivers";
@@ -53,11 +53,19 @@ function normalizeGroup(value: string | undefined): string {
 
 function matchesGroupFilter(person: DetailRecipient, filter: GroupFilter): boolean {
   const group = normalizeGroup(person.group);
-  if (filter === "all") return true;
   if (filter === "other") {
     return !MAIN_GROUPS.includes(group as (typeof MAIN_GROUPS)[number]);
   }
   return group === filter;
+}
+
+function initialGroupFilter(recipients: DetailRecipient[]): GroupFilter {
+  for (const group of MAIN_GROUPS) {
+    if (recipients.some((person) => normalizeGroup(person.group) === group)) {
+      return group;
+    }
+  }
+  return "other";
 }
 
 export function Dashboard({
@@ -73,7 +81,9 @@ export function Dashboard({
 }) {
   const [people, setPeople] = useState(recipients);
   const [driverPool, setDriverPool] = useState(drivers);
-  const [groupFilter, setGroupFilter] = useState<GroupFilter>("all");
+  const [groupFilter, setGroupFilter] = useState<GroupFilter>(() =>
+    initialGroupFilter(recipients),
+  );
   const [selectedStopKeys, setSelectedStopKeys] = useState<Set<string>>(new Set());
   const [selectedDriverIds, setSelectedDriverIds] = useState<Set<string>>(new Set());
   const [selectionOpen, setSelectionOpen] = useState(false);
@@ -115,7 +125,9 @@ export function Dashboard({
     () => selectedDrivers.map((driver) => driver.id).join("\n"),
     [selectedDrivers],
   );
-  const stopsStale = Boolean(builtFor && builtFor.stops !== stopSignature);
+  const stopsStale = Boolean(
+    builtFor && selectedStopKeys.size > 0 && builtFor.stops !== stopSignature,
+  );
   const driversStale = Boolean(
     routes &&
       builtFor &&
@@ -134,7 +146,6 @@ export function Dashboard({
   }, []);
 
   const filterCounts: Record<GroupFilter, number> = {
-    all: people.length,
     A: 0,
     B: 0,
     AB: 0,
@@ -151,7 +162,6 @@ export function Dashboard({
   }
 
   const selectedCounts: Record<GroupFilter, number> = {
-    all: selectedStops.length,
     A: 0,
     B: 0,
     AB: 0,
@@ -325,6 +335,8 @@ export function Dashboard({
         setRoutes(data);
         setBuiltFor({ stops: stopSignature, drivers: driverSignature });
         if (kind === "build") {
+          setSelectedStopKeys(new Set());
+          setSelectedDriverIds(new Set());
           setSelectionOpen(false);
           try {
             sessionStorage.setItem(SELECTION_OPEN_KEY, "0");
@@ -364,7 +376,7 @@ export function Dashboard({
         <div className="min-w-0">
           <p className="text-sm font-medium text-zinc-500">Route planner</p>
           <h1 className="truncate text-lg font-semibold tracking-tight">
-            People
+            Stops
           </h1>
         </div>
 
@@ -460,12 +472,10 @@ export function Dashboard({
               <p className="text-sm font-medium text-zinc-500">Detail</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-tight">
                 {visiblePeople.length}{" "}
-                {visiblePeople.length === 1 ? "person" : "people"}
-                {groupFilter !== "all" ? (
-                  <span className="ml-2 text-base font-medium text-zinc-500">
-                    of {people.length}
-                  </span>
-                ) : null}
+                {visiblePeople.length === 1 ? "stop" : "stops"}
+                <span className="ml-2 text-base font-medium text-zinc-500">
+                  of {people.length}
+                </span>
               </h2>
             </div>
             <div className="flex shrink-0 flex-wrap justify-end gap-2">
@@ -476,11 +486,7 @@ export function Dashboard({
                   visiblePeople.length === 0 ||
                   visibleSelectedCount === visiblePeople.length
                 }
-                aria-label={
-                  groupFilter === "all"
-                    ? "Select shown people"
-                    : `Select shown people in ${groupFilter === "other" ? "Other" : groupFilter}`
-                }
+                aria-label={`Select shown stops in ${groupFilter === "other" ? "Other" : groupFilter}`}
                 className="inline-flex h-9 items-center rounded-lg border border-zinc-300 bg-white px-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
               >
                 Select shown
@@ -489,11 +495,7 @@ export function Dashboard({
                 type="button"
                 onClick={clearShownStops}
                 disabled={visibleSelectedCount === 0}
-                aria-label={
-                  groupFilter === "all"
-                    ? "Clear shown people"
-                    : `Clear shown people in ${groupFilter === "other" ? "Other" : groupFilter}`
-                }
+                aria-label={`Clear shown stops in ${groupFilter === "other" ? "Other" : groupFilter}`}
                 className="inline-flex h-9 items-center rounded-lg border border-zinc-300 bg-white px-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
               >
                 Clear shown
@@ -523,7 +525,6 @@ export function Dashboard({
           >
               {(
                 [
-                  { id: "all", label: "All" },
                   { id: "A", label: "A" },
                   { id: "B", label: "B" },
                   { id: "AB", label: "AB" },
@@ -542,8 +543,8 @@ export function Dashboard({
                     aria-pressed={active}
                     aria-label={
                       picked > 0
-                        ? `${option.label}, ${count} people, ${picked} selected`
-                        : `${option.label}, ${count} people`
+                        ? `${option.label}, ${count} ${count === 1 ? "stop" : "stops"}, ${picked} selected`
+                        : `${option.label}, ${count} ${count === 1 ? "stop" : "stops"}`
                     }
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 ${
                       active
@@ -582,7 +583,7 @@ export function Dashboard({
               </p>
             ) : visiblePeople.length === 0 ? (
               <p className="rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-600">
-                No people in this group.
+                No stops in this group.
               </p>
             ) : (
               <ul className="overflow-hidden rounded-xl border border-zinc-200 bg-white">

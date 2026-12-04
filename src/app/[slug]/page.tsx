@@ -15,7 +15,7 @@ const loadRoute = cache(async function loadRoute(
   slug: string,
 ): Promise<{ error: string | null; route: DriverRoute | null }> {
   try {
-    return { error: null, route: readPublishedRoute(slug) };
+    return { error: null, route: await readPublishedRoute(slug) };
   } catch (caught) {
     const error = caught instanceof Error ? caught.message : "Could not read routes.";
     return { error, route: null };

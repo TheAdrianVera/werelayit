@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
+    "botid": "^1.5.14",
     "googleapis": "^178.0.0",
     "next": "16.2.3",
     "react": "19.2.4",

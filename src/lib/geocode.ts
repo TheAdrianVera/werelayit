@@ -1,17 +1,15 @@
 import "server-only";
 
-import path from "node:path";
+import { mutateDocument, readDocument } from "@/lib/documents";
 import {
   addressKey,
   geocodeQuery,
   inDeliveryArea,
   type LatLng,
 } from "@/lib/geo";
-import { mutateJson, readJsonFile } from "@/lib/json-file";
 import { mapsApiKey } from "@/lib/maps-key";
 import { mapPool } from "@/lib/pool";
 
-const filePath = path.join(process.cwd(), "data", "geocodes.json");
 const GEOCODE_URL = "https://maps.googleapis.com/maps/api/geocode/json";
 const BOUNDS = "41.60,-87.95|42.05,-87.52";
 
@@ -61,22 +59,22 @@ export async function ensureGeocodes(rawAddresses: string[]): Promise<{
   const keys = [
     ...new Set(rawAddresses.map((raw) => addressKey(raw)).filter((key) => key.length > 0)),
   ];
-  const cache = readGeocodeCache();
+  const cache = await readGeocodeCache();
   const missing = keys.filter((key) => !cache.has(key));
   const counter = { count: 0 };
 
   await mapPool(missing, 5, async (key) => {
     const entry = await fetchGeocode(key, counter);
     cache.set(key, entry);
-    await mutateJson(filePath, {}, (current) => {
+    await mutateDocument("geocodes", {}, (current) => {
       const record = asRecord(current);
       record[key] = entry;
       return record;
-    });
+    }, true);
   });
 
   const entries = new Map<string, GeocodeEntry>();
-  const fresh = readGeocodeCache();
+  const fresh = await readGeocodeCache();
   for (const key of keys) {
     const entry = fresh.get(key) ?? cache.get(key);
     if (entry) entries.set(key, entry);
@@ -90,11 +88,11 @@ export function pointOf(entry: GeocodeEntry | undefined): LatLng | null {
   return { lat: entry.lat, lng: entry.lng };
 }
 
-function readGeocodeCache(): Map<string, GeocodeEntry> {
-  const parsed = readJsonFile(filePath);
+async function readGeocodeCache(): Promise<Map<string, GeocodeEntry>> {
+  const parsed = await readDocument("geocodes");
   if (parsed === null) return new Map();
   if (typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Geocode cache is unreadable. Check data/geocodes.json.");
+    throw new Error("Geocode cache is unreadable.");
   }
   const cache = new Map<string, GeocodeEntry>();
   for (const [key, value] of Object.entries(parsed)) {

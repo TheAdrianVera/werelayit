@@ -69,6 +69,10 @@ export function WeekSelection({
             <Count value={drivers.length} singular="driver" plural="drivers" />
             {routes && !stopsStale ? (
               <span className="font-medium text-emerald-800"> · Routes ready</span>
+            ) : routes && stopsStale ? (
+              <span className="font-medium text-amber-800">
+                {" · Next build replaces these"}
+              </span>
             ) : null}
           </span>
         </button>
@@ -89,8 +93,9 @@ export function WeekSelection({
         <div className="max-h-64 overflow-y-auto border-t border-zinc-100 px-4 py-4">
           {drivers.length === 0 && stops.length === 0 ? (
             <p className="text-sm leading-6 text-zinc-600">
-              Pick drivers on the left and stops on the right. Selected rows
-              show up here, and you can remove any of them.
+              {routes
+                ? "Pick drivers on the left and stops on the right for the next route. Building again replaces the routes above."
+                : "Pick drivers on the left and stops on the right. Selected rows show up here, and you can remove any of them."}
             </p>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
@@ -137,11 +142,11 @@ export function WeekSelection({
             </div>
           )}
 
-          {canBuild && !routes && routingLabel === null ? (
+          {canBuild && routingLabel === null ? (
             <p className="mt-4 text-sm leading-6 text-zinc-600">
-              Build routes to split these stops across the selected drivers.
-              The first build for a group looks up new addresses. The same
-              stops next week are reused.
+              {routes
+                ? "Building routes replaces the routes above."
+                : "Build routes to split these stops across the selected drivers. The first build for a group looks up new addresses. The same stops next week are reused."}
             </p>
           ) : null}
         </div>

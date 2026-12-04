@@ -6,7 +6,7 @@ export function googleMapsDirectionsUrl(address: string): string {
 }
 
 export function appleMapsDirectionsUrl(address: string): string {
-  return `https://maps.apple.com/?daddr=${encodeURIComponent(address)}`;
+  return `https://maps.apple.com/directions?destination=${encodeURIComponent(address)}&mode=driving`;
 }
 
 export function googleMapsLegUrl(points: readonly string[]): string {
@@ -22,14 +22,19 @@ export function googleMapsLegUrl(points: readonly string[]): string {
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function appleMapsLegUrl(points: readonly string[]): string {
-  if (points.length < 2) return appleMapsDirectionsUrl(points[0] ?? "");
-  const [origin, ...rest] = points;
-  const query = [
-    `saddr=${encodeURIComponent(origin ?? "")}`,
-    ...rest.map((point) => `daddr=${encodeURIComponent(point)}`),
-  ].join("&");
-  return `https://maps.apple.com/?${query}`;
+export function appleMapsLegUrl(addresses: readonly string[]): string {
+  const cleaned = addresses.map((address) => address.trim()).filter(Boolean);
+  if (cleaned.length < 2) return appleMapsDirectionsUrl(cleaned[0] ?? "");
+  const source = cleaned[0];
+  const destination = cleaned[cleaned.length - 1];
+  const waypoints = cleaned.slice(1, -1);
+  const params = [
+    `source=${encodeURIComponent(source)}`,
+    ...waypoints.map((address) => `waypoint=${encodeURIComponent(address)}`),
+    `destination=${encodeURIComponent(destination)}`,
+    "mode=driving",
+  ];
+  return `https://maps.apple.com/directions?${params.join("&")}`;
 }
 
 export function chunkRoutePoints(

@@ -4,6 +4,13 @@ export type DetailField = {
   href?: string;
 };
 
+/** Shown above the detail list: phone, address, and bag count. */
+export const SUMMARY_FIELD_LABELS = new Set([
+  "Phone",
+  "Address",
+  "Saturday Bag Count",
+]);
+
 export type DetailRecipient = {
   name: string;
   phone: string;

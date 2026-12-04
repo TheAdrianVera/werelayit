@@ -19,7 +19,9 @@ import {
   googleMapsLegUrl,
   MAX_LEG_POINTS,
 } from "@/lib/mapLinks";
-import type { DetailRecipient } from "@/lib/recipients";
+import { SUMMARY_FIELD_LABELS, type DetailRecipient } from "@/lib/recipients";
+import { assignDriverSlugs } from "@/lib/driver-slug";
+import { savePublishedRoutes } from "@/lib/published-routes";
 import { findExactPlan, findSimilarPlan, savePlan } from "@/lib/route-plans";
 import type {
   DriverRoute,
@@ -135,24 +137,26 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
   const homes = drivers.map((driver) => homePoint(driver, entries, warnings));
 
   if (addresses.length === 0) {
-    return {
+    return publish({
       savedAt: new Date().toISOString(),
       groupLabel,
       reusedClusters: false,
       geocodeRequests: requests,
       drivePairs: 0,
       warnings,
-      routes: homes.map((home) =>
-        driverRoute({
-          driver: home.driver,
-          home: home.point,
-          stopIds: [],
-          routable,
-          entries,
-          hq,
-        }),
+      routes: assignDriverSlugs(
+        homes.map((home) =>
+          driverRoute({
+            driver: home.driver,
+            home: home.point,
+            stopIds: [],
+            routable,
+            entries,
+            hq,
+          }),
+        ),
       ),
-    };
+    });
   }
 
   const exact = findExactPlan(addresses);
@@ -206,24 +210,31 @@ async function buildUnlocked(input: BuildInput): Promise<WeeklyRoutes> {
     drivers: homes.map((home) => ({ id: home.driver.id, home: home.point })),
   });
 
-  return {
+  return publish({
     savedAt,
     groupLabel,
     reusedClusters,
     geocodeRequests: requests,
     drivePairs,
     warnings,
-    routes: homes.map((home) =>
-      driverRoute({
-        driver: home.driver,
-        home: home.point,
-        stopIds: assigned.get(home.driver.id) ?? [],
-        routable,
-        entries,
-        hq,
-      }),
+    routes: assignDriverSlugs(
+      homes.map((home) =>
+        driverRoute({
+          driver: home.driver,
+          home: home.point,
+          stopIds: assigned.get(home.driver.id) ?? [],
+          routable,
+          entries,
+          hq,
+        }),
+      ),
     ),
-  };
+  });
+}
+
+function publish(routes: WeeklyRoutes): WeeklyRoutes {
+  savePublishedRoutes(routes);
+  return routes;
 }
 
 function driverRoute(input: {
@@ -233,10 +244,11 @@ function driverRoute(input: {
   routable: Map<string, Bucket>;
   entries: Map<string, GeocodeEntry>;
   hq: LatLng;
-}): DriverRoute {
+}): Omit<DriverRoute, "slug"> {
   const end = input.home ?? input.hq;
-  const tokens: { token: string; position: number | null }[] = [
-    { token: pointToken(input.hq), position: null },
+  const endAddressText = input.home ? input.driver.homeAddress : HQ_ADDRESS;
+  const tokens: { token: string; address: string; position: number | null }[] = [
+    { token: pointToken(input.hq), address: HQ_ADDRESS, position: null },
   ];
   const stops: RouteStop[] = [];
 
@@ -245,7 +257,11 @@ function driverRoute(input: {
     const point = pointOf(input.entries.get(address));
     if (!bucket || !point) continue;
     const position = stops.length + 1;
-    tokens.push({ token: pointToken(point), position });
+    tokens.push({
+      token: pointToken(point),
+      address: bucket.people[0]?.address || address,
+      position,
+    });
     stops.push({
       position,
       address: bucket.people[0]?.address || address,
@@ -256,11 +272,13 @@ function driverRoute(input: {
         notes: notesFor(person),
       })),
       googleUrl: googleMapsDirectionsUrl(pointToken(point)),
-      appleUrl: appleMapsDirectionsUrl(pointToken(point)),
+      appleUrl: appleMapsDirectionsUrl(bucket.people[0]?.address || address),
     });
   }
 
-  if (stops.length > 0) tokens.push({ token: pointToken(end), position: null });
+  if (stops.length > 0) {
+    tokens.push({ token: pointToken(end), address: endAddressText, position: null });
+  }
 
   return {
     driverId: input.driver.id,
@@ -272,7 +290,9 @@ function driverRoute(input: {
   };
 }
 
-function legsFor(tokens: { token: string; position: number | null }[]): RouteLeg[] {
+function legsFor(
+  tokens: { token: string; address: string; position: number | null }[],
+): RouteLeg[] {
   const legs: RouteLeg[] = [];
   let index = 0;
   while (index < tokens.length - 1) {
@@ -280,10 +300,11 @@ function legsFor(tokens: { token: string; position: number | null }[]): RouteLeg
     const slice = tokens.slice(index, end);
     if (slice.length >= 2) {
       const points = slice.map((point) => point.token);
+      const addresses = slice.map((point) => point.address);
       legs.push({
         label: legLabel(slice),
         googleUrl: googleMapsLegUrl(points),
-        appleUrl: appleMapsLegUrl(points),
+        appleUrl: appleMapsLegUrl(addresses),
       });
     }
     if (end >= tokens.length) break;
@@ -330,8 +351,12 @@ function placedPoint(entry: GeocodeEntry | undefined): LatLng | null {
 
 function notesFor(person: DetailRecipient): RouteNote[] {
   return person.fields
-    .filter((field) => /note|instruction/i.test(field.label) && field.value.trim())
-    .map((field) => ({ label: field.label, value: field.value.trim() }));
+    .filter((field) => !SUMMARY_FIELD_LABELS.has(field.label) && field.value.trim())
+    .map((field) => ({
+      label: field.label,
+      value: field.value.trim(),
+      href: field.href,
+    }));
 }
 
 function namesOf(people: DetailRecipient[]): string {

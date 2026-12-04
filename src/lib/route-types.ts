@@ -1,6 +1,7 @@
 export type RouteNote = {
   label: string;
   value: string;
+  href?: string;
 };
 
 export type RoutePerson = {
@@ -27,6 +28,7 @@ export type RouteLeg = {
 export type DriverRoute = {
   driverId: string;
   driverName: string;
+  slug: string;
   endLabel: string;
   endAddress: string;
   stops: RouteStop[];

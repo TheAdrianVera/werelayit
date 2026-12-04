@@ -12,9 +12,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "Community Food Delivery";
+const description = "Community routing for food delivery.";
+
 export const metadata: Metadata = {
-  title: "LSMA Food Delivery",
-  description: "Mutual aid delivery route planner for the Logan Square area.",
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({

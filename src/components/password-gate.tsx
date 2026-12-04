@@ -13,7 +13,7 @@ export function PasswordGate() {
       action={action}
       className="relative mx-auto w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white px-4 py-5"
     >
-      <h1 className="text-lg font-semibold tracking-tight">LSMA Food Delivery</h1>
+      <h1 className="text-lg font-semibold tracking-tight">Community Food Delivery</h1>
       <p className="mt-1 text-sm leading-6 text-zinc-600">
         Enter the password to open the planner.
       </p>
